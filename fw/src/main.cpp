@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <bar.h>
+#include <camera.h>
 #include <fw_errors.h>
 #include <mult.h>
 #include <temp.h>
@@ -147,8 +148,26 @@ static void loop_temp() {
   }
 }
 
-static void setup_camera() {}
-static void loop_camera() {}
+static bool camera_ok = false;
+static void setup_camera() {
+  const int err = camera_begin();
+  camera_ok = (err == FW_ERR_OK);
+  if (!camera_ok) Serial.printf("[camera] ERR code=%d\n", err);
+}
+static void loop_camera() {
+  static const char* const ORDENES[] = {"quieto",  "arriba",   "abajo", "izquierda",
+                                        "derecha", "adelante", "atras"};
+  if (!camera_ok) return;
+  // una linea mala y otra buena pueden llegar en la misma llamada: se imprimen las dos
+  const int err = camera_update();
+  if (err != FW_ERR_OK) Serial.printf("[camera] ERR code=%d\n", err);
+
+  static uint32_t last = 0;  // como mucho una linea cada 100 ms
+  camera_result_t r;
+  if (!camera_new_data() || millis() - last < 100 || camera_get_result(&r) != FW_ERR_OK) return;
+  last = millis();
+  Serial.printf("[camera] t=%lu cmd=%s\n", static_cast<unsigned long>(r.t_ms), ORDENES[r.cmd]);
+}
 
 // ... one pair per component ...
 
