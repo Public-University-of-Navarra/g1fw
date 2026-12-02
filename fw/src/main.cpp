@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <bar.h>
 #include <fw_errors.h>
+#include <imu.h>
 #include <mult.h>
 #include <temp.h>
 #include <tof_front.h>
@@ -32,8 +33,24 @@ static void setup_mult() {
 }
 static void loop_mult() {}
 
-static void setup_imu() {}
-static void loop_imu() {}
+static bool imu_ok = false;
+static void setup_imu() {
+  const int err = imu_begin();
+  imu_ok = (err == FW_ERR_OK);
+  if (!imu_ok) Serial.printf("[imu] ERR code=%d\n", err);
+}
+static void loop_imu() {
+  if (!imu_ok) return;  // sin IMU, el error ya salio en setup; no se repite en cada vuelta
+  const int err = imu_update();
+  if (err != FW_ERR_OK) Serial.printf("[imu] ERR code=%d\n", err);
+
+  static uint32_t last = 0;  // como mucho una linea cada 100 ms
+  imu_data_t d;
+  if (!imu_new_data() || millis() - last < 100 || imu_get_state(&d) != FW_ERR_OK) return;
+  last = millis();
+  Serial.printf("[imu] ax_g=%.2f ay_g=%.2f az_g=%.2f gx_deg_s=%.1f gy_deg_s=%.1f gz_deg_s=%.1f\n",
+                d.ax, d.ay, d.az, d.gx, d.gy, d.gz);
+}
 
 static void setup_tof_front() {
   int rc = tof_front_begin();
