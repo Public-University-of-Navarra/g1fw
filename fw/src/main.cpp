@@ -3,6 +3,7 @@
 #include <bar.h>
 #include <fw_errors.h>
 #include <mult.h>
+#include <temp.h>
 #include <tof_front.h>
 #include <tof_inf.h>
 
@@ -131,8 +132,25 @@ static void loop_bar() {
 
   Serial.printf("[bar] altura_m=%.3f\n", altura);
 }
-static void setup_temp() {}
-static void loop_temp() {}
+
+static bool temp_ok = false;
+
+static void setup_temp() {
+  const int err = temp_begin();
+  temp_ok = (err == FW_ERR_OK);
+  if (!temp_ok) Serial.printf("[temp] ERR code=%d\n", err);
+}
+
+static void loop_temp() {
+  if (!temp_ok) return;  // sin sonda, el error ya salio en setup; no se repite en cada loop
+  // la sonda da como mucho una lectura por segundo, asi que no inunda el puerto serie
+  const int err = temp_update();
+  if (err != FW_ERR_OK) {
+    Serial.printf("[temp] ERR code=%d\n", err);
+  } else if (temp_new_data()) {
+    Serial.printf("[temp] c=%.1f\n", temp_get_c());
+  }
+}
 
 static void setup_camera() {}
 static void loop_camera() {}
