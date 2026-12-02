@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <fw_errors.h>
 #include <tof_front.h>
+#include <tof_inf.h>
 
 static void setup_i2c() {
   Wire.begin(33, 32);
@@ -17,8 +18,26 @@ static void loop_imu() {}
 static void setup_tof_front() { tof_front_begin(); }
 static void loop_tof_front() { tof_front_update(); }
 
-static void setup_tof_inf() {}
-static void loop_tof_inf() {}
+static void setup_tof_inf() {
+  int err = tof_inf_begin();
+  if (err != FW_ERR_OK) {
+    Serial.printf("[tof_inf] ERR code=%d\n", err);
+  }
+}
+static void loop_tof_inf() {
+  static uint32_t last_print_ms = 0;
+
+  int err = tof_inf_update();
+  if (err != FW_ERR_OK) {
+    Serial.printf("[tof_inf] ERR code=%d\n", err);
+    return;
+  }
+
+  if (millis() - last_print_ms >= 1000) {
+    last_print_ms = millis();
+    Serial.printf("[tof_inf] min_mm=%u\n", tof_inf_get_mm());
+  }
+}
 
 static void setup_bar() {}
 static void loop_bar() {}
