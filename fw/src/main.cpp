@@ -57,13 +57,16 @@ static void loop_tof_front() {
   Serial.printf("[tof_front] min_mm=%d valid=%d\n", m == TOF_FRONT_NO_TARGET ? -1 : m, valid);
 }
 
+static bool tof_inf_ok = false;
 static void setup_tof_inf() {
   int err = tof_inf_begin();
-  if (err != FW_ERR_OK) {
+  tof_inf_ok = (err == FW_ERR_OK);
+  if (!tof_inf_ok) {
     Serial.printf("[tof_inf] ERR code=%d\n", err);
   }
 }
 static void loop_tof_inf() {
+  if (!tof_inf_ok) return;  // sin sensor, el error ya salio en setup; no se repite en cada vuelta
   static uint32_t last_print_ms = 0;
 
   int err = tof_inf_update();

@@ -1,70 +1,63 @@
 #include "tof_inf.h"
 
 #include <Arduino.h>
+#include <SparkFun_VL53L1X.h>
+#include <Wire.h>
+#include <fw_errors.h>
+#include <mult.h>
 
-#include "../common/fw_errors.h"
+// Driver real del VL53L1X (colision inferior): canal 6 del multiplexor, 0x29, XSHUT en GPIO25.
+// Modo corto (hasta 1,3 m, el que mejor aguanta la luz ambiente) con una medida cada 24 ms.
+// El sensor mide solo; update() solo pregunta si hay dato y, si no, vuelve.
 
-// Constantes del mock
-static const uint32_t MOCK_PERIOD_MS = 33;  // ~30 Hz
-static const uint16_t MOCK_MIN_MM = 500;
-static const uint16_t MOCK_MAX_MM = 600;
-static const uint16_t MOCK_STEP_MM = 2;
-// Error cada 20 lecturas simuladas
-static const uint32_t MOCK_ERR_EVERY_N = 20;
+namespace {
+const int CANAL = 6;
+const uint8_t PIN_XSHUT = 25;  // alto = encendido
+const uint16_t PRESUPUESTO_MS = 20;
+const uint16_t PERIODO_MS = 24;  // ST recomienda unos ms mas que el presupuesto (~42 Hz)
+const uint16_t MIN_MM = 40;      // rango valido del modo corto
+const uint16_t MAX_MM = 1300;
 
-// Estado
-static bool s_initialized = false;
-static bool s_new_data = false;
-static uint16_t s_distance_mm = MOCK_MIN_MM;  // última lectura válida
-static int8_t s_direction = 1;
-static uint32_t s_last_ms = 0;
-static uint32_t s_call_count = 0;
+SFEVL53L1X sensor(Wire);
+bool iniciado = false;
+bool nueva = false;
+uint16_t ultima_mm = 0;
+}  // namespace
 
 int tof_inf_begin() {
-  s_initialized = true;
-  s_new_data = false;
-  s_distance_mm = MOCK_MIN_MM;
-  s_direction = 1;
-  s_call_count = 0;
-  s_last_ms = millis();
+  iniciado = false;
+  pinMode(PIN_XSHUT, OUTPUT);
+  digitalWrite(PIN_XSHUT, HIGH);
+  delay(2);  // setup-only: el sensor necesita 1,2 ms tras subir XSHUT
+
+  if (mult_select(CANAL) != FW_ERR_OK) return FW_ERR_NOT_FOUND;  // sin multiplexor no hay sensor
+  if (sensor.begin() != 0) return FW_ERR_NOT_FOUND;              // no responde o el ID no es 0xEACC
+  sensor.setDistanceModeShort();
+  sensor.setTimingBudgetInMs(PRESUPUESTO_MS);
+  sensor.setIntermeasurementPeriod(PERIODO_MS);
+  sensor.startRanging();
+  iniciado = true;
   return FW_ERR_OK;
 }
 
 int tof_inf_update() {
-  s_new_data = false;
+  nueva = false;
+  if (!iniciado) return FW_ERR_NOT_INIT;
 
-  if (!s_initialized) {
-    return FW_ERR_NOT_INIT;
-  }
+  const int err = mult_select(CANAL);  // antes de cada transferencia, aunque sea el mismo canal
+  if (err != FW_ERR_OK) return err;
+  if (!sensor.checkForDataReady()) return FW_ERR_OK;  // aun no hay medida nueva
 
-  uint32_t now = millis();
-  if ((uint32_t)(now - s_last_ms) < MOCK_PERIOD_MS) {
-    return FW_ERR_OK;  // aún no toca lectura nueva
-  }
-  s_last_ms = now;
-  s_call_count++;
+  const uint8_t estado = sensor.getRangeStatus();  // 0 = medida valida
+  const uint16_t mm = sensor.getDistance();
+  sensor.clearInterrupt();  // deja al sensor empezar la siguiente
+  if (estado != 0 || mm < MIN_MM || mm > MAX_MM) return FW_ERR_BAD_DATA;  // se conserva la ultima
 
-  // Error simulado: se conserva la última lectura válida
-  if ((s_call_count % MOCK_ERR_EVERY_N) == 0) {
-    return FW_ERR_BAD_DATA;
-  }
-
-  // Valor que sube y baja lentamente entre MIN y MAX
-  int32_t next = (int32_t)s_distance_mm + (int32_t)s_direction * MOCK_STEP_MM;
-  if (next >= MOCK_MAX_MM) {
-    next = MOCK_MAX_MM;
-    s_direction = -1;
-  }
-  if (next <= MOCK_MIN_MM) {
-    next = MOCK_MIN_MM;
-    s_direction = 1;
-  }
-  s_distance_mm = (uint16_t)next;
-
-  s_new_data = true;
+  ultima_mm = mm;
+  nueva = true;
   return FW_ERR_OK;
 }
 
-bool tof_inf_new_data() { return s_new_data; }
+bool tof_inf_new_data() { return nueva; }
 
-uint16_t tof_inf_get_mm() { return s_distance_mm; }
+uint16_t tof_inf_get_mm() { return ultima_mm; }
