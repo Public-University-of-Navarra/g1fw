@@ -3,8 +3,27 @@
 #include <fw_errors.h>
 #include <mult.h>
 #include <tof_front.h>
+#include <tof_inf.h>
 
-static void setup_i2c() { Wire.begin(33, 32); }
+// Tareas de FreeRTOS (ver "Ejecucion con FreeRTOS" en fw/README.md):
+// - tarea_i2c: la unica que usa Wire y el multiplexor. Llama a los loop_X() de los sensores I2C
+//   sin parar; cada libreria decide con millis() si le toca leer, asi que ninguna espera.
+// - tarea_temp: la sonda 1-Wire, en el otro nucleo, porque no comparte bus con nadie.
+// Cada componente solo rellena su setup_X() / loop_X(), igual que antes.
+
+namespace {
+const uint32_t I2C_HZ = 400000;  // maximo del TCA9548A
+const uint32_t PILA = 8192;      // bytes de pila por tarea
+const UBaseType_t PRIO_I2C = 3;  // las colisiones son lo urgente
+const UBaseType_t PRIO_TEMP = 1;
+const BaseType_t NUCLEO_I2C = 1;
+const BaseType_t NUCLEO_TEMP = 0;
+}  // namespace
+
+static void setup_i2c() {
+  Wire.begin(33, 32);
+  Wire.setClock(I2C_HZ);
+}
 static void setup_mult() {
   const int err = mult_begin();
   if (err != FW_ERR_OK) Serial.printf("[mult] ERR code=%d\n", err);
@@ -36,8 +55,26 @@ static void loop_tof_front() {
   Serial.printf("[tof_front] min_mm=%d valid=%d\n", m == TOF_FRONT_NO_TARGET ? -1 : m, valid);
 }
 
-static void setup_tof_inf() {}
-static void loop_tof_inf() {}
+static void setup_tof_inf() {
+  int err = tof_inf_begin();
+  if (err != FW_ERR_OK) {
+    Serial.printf("[tof_inf] ERR code=%d\n", err);
+  }
+}
+static void loop_tof_inf() {
+  static uint32_t last_print_ms = 0;
+
+  int err = tof_inf_update();
+  if (err != FW_ERR_OK) {
+    Serial.printf("[tof_inf] ERR code=%d\n", err);
+    return;
+  }
+
+  if (millis() - last_print_ms >= 1000) {
+    last_print_ms = millis();
+    Serial.printf("[tof_inf] min_mm=%u\n", tof_inf_get_mm());
+  }
+}
 
 static void setup_bar() {}
 static void loop_bar() {}
@@ -50,6 +87,25 @@ static void loop_camera() {}
 
 // ... one pair per component ...
 
+static void tarea_i2c(void*) {
+  for (;;) {
+    // primero lo mas urgente: colision frontal e inferior
+    loop_tof_front();
+    loop_tof_inf();
+    loop_imu();
+    loop_bar();
+    loop_mult();
+    vTaskDelay(1);  // 1 ms: deja correr a las demas tareas y al watchdog
+  }
+}
+
+static void tarea_temp(void*) {
+  for (;;) {
+    loop_temp();
+    vTaskDelay(pdMS_TO_TICKS(50));  // la sonda tarda 750 ms en convertir; no hace falta mas
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   setup_i2c();
@@ -61,16 +117,13 @@ void setup() {
   setup_temp();
   setup_camera();
   // ...
-  Serial.println("FPF-LAB READY");  // must be the LAST line of setup()
+  // el banner sale antes de crear las tareas, para que ningun sensor imprima antes que el
+  Serial.println("FPF-LAB READY");
+  xTaskCreatePinnedToCore(tarea_i2c, "i2c", PILA, NULL, PRIO_I2C, NULL, NUCLEO_I2C);
+  xTaskCreatePinnedToCore(tarea_temp, "temp", PILA, NULL, PRIO_TEMP, NULL, NUCLEO_TEMP);
 }
 
 void loop() {
-  loop_mult();
-  loop_imu();
-  loop_tof_front();
-  loop_tof_inf();
-  loop_bar();
-  loop_temp();
-  loop_camera();
+  loop_camera();  // lee la UART de la DSP
   // ...
 }
