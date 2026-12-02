@@ -2,6 +2,7 @@
 #include <Wire.h>
 #include <fw_errors.h>
 #include <tof_front.h>
+#include <tof_inf.h>
 
 // Tareas de FreeRTOS (ver "Ejecucion con FreeRTOS" en fw/README.md):
 // - tarea_i2c: la unica que usa Wire y el multiplexor. Llama a los loop_X() de los sensores I2C
@@ -50,8 +51,26 @@ static void loop_tof_front() {
   Serial.printf("[tof_front] min_mm=%d valid=%d\n", m == TOF_FRONT_NO_TARGET ? -1 : m, valid);
 }
 
-static void setup_tof_inf() {}
-static void loop_tof_inf() {}
+static void setup_tof_inf() {
+  int err = tof_inf_begin();
+  if (err != FW_ERR_OK) {
+    Serial.printf("[tof_inf] ERR code=%d\n", err);
+  }
+}
+static void loop_tof_inf() {
+  static uint32_t last_print_ms = 0;
+
+  int err = tof_inf_update();
+  if (err != FW_ERR_OK) {
+    Serial.printf("[tof_inf] ERR code=%d\n", err);
+    return;
+  }
+
+  if (millis() - last_print_ms >= 1000) {
+    last_print_ms = millis();
+    Serial.printf("[tof_inf] min_mm=%u\n", tof_inf_get_mm());
+  }
+}
 
 static void setup_bar() {}
 static void loop_bar() {}
