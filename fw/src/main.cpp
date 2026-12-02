@@ -88,7 +88,7 @@ static void setup_temp() {
 }
 static void loop_temp() {
   if (!temp_ok) return;  // sin sonda, el error ya salio en setup; no se repite en cada loop
-  // la sonda da como mucho una lectura por segundo, asi que no inunda el puerto serie
+  // como mucho una lectura cada pocos segundos, asi que no inunda el puerto serie
   const int err = temp_update();
   if (err != FW_ERR_OK) {
     Serial.printf("[temp] ERR code=%d\n", err);
