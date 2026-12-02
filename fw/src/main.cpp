@@ -1,10 +1,10 @@
 #include <Arduino.h>
 #include <Wire.h>
+#include <bar.h>
 #include <fw_errors.h>
 #include <mult.h>
 #include <tof_front.h>
 #include <tof_inf.h>
-#include <bar.h>
 
 // Tareas de FreeRTOS (ver "Ejecucion con FreeRTOS" en fw/README.md):
 // - tarea_i2c: la unica que usa Wire y el multiplexor. Llama a los loop_X() de los sensores I2C
@@ -25,10 +25,12 @@ static void setup_i2c() {
   Wire.begin(33, 32);
   Wire.setClock(I2C_HZ);
 }
+
 static void setup_mult() {
   const int err = mult_begin();
   if (err != FW_ERR_OK) Serial.printf("[mult] ERR code=%d\n", err);
 }
+
 static void loop_mult() {}
 
 static void setup_imu() {}
@@ -62,6 +64,7 @@ static void setup_tof_inf() {
     Serial.printf("[tof_inf] ERR code=%d\n", err);
   }
 }
+
 static void loop_tof_inf() {
   static uint32_t last_print_ms = 0;
 
@@ -120,7 +123,6 @@ static void loop_bar() {
 
   Serial.printf("[bar] altura_m=%.3f\n", altura);
 }
-
 
 static void setup_temp() {}
 static void loop_temp() {}
