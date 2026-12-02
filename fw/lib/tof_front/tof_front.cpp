@@ -1,164 +1,94 @@
 #include "tof_front.h"
 
 #include <Arduino.h>
+#include <SparkFun_VL53L5CX_Library.h>
+#include <Wire.h>
 #include <fw_errors.h>
+#include <mult.h>
+
+// Driver real del VL53L5CX (colision frontal): canal 7 del multiplexor, 0x29, LPn en GPIO14.
+// 4x4 zonas a 30 Hz, medicion continua. update() solo pregunta si hay frame y, si no, vuelve.
 
 namespace {
+const int CANAL = 7;
+const uint8_t PIN_LPN = 14;  // alto = I2C activo
+const uint8_t FILAS = 4;
+const uint8_t COLS = 4;
+const uint8_t ZONAS = FILAS * COLS;
+const uint8_t HZ = 30;
+const uint16_t MIN_MM = 20;
+const uint16_t MAX_MM = 4000;
+const uint16_t WIRE_MAX =
+    128;  // bufer de Wire del ESP32: las transferencias se parten a este tamano
 
-constexpr uint8_t kGridRows = 4;
-constexpr uint8_t kGridCols = 4;
-constexpr uint16_t kMinValidMm = 20;
-constexpr uint16_t kMaxValidMm = 4000;
-constexpr uint32_t kFrameIntervalMs = 33;  // ~30 Hz
-constexpr uint32_t kErrorEveryNFrames = 20;
-constexpr uint32_t kNoTargetEveryNFrames = 7;
+SparkFun_VL53L5CX sensor;
+VL53L5CX_ResultsData medida;  // lo rellena la libreria
 
-// Patrón base de escena interior (mm): pasillo/pared frontal con variación por zona
-constexpr int16_t kInteriorOffsetsMm[kGridRows][kGridCols] = {
-    {220, 140, 140, 220},
-    {120, 0, -25, 110},
-    {130, -15, -35, 120},
-    {250, 160, 160, 250},
-};
+bool iniciado = false;
+bool nueva = false;
+bool hay_frame = false;
+uint16_t zonas[ZONAS];  // ultimo frame valido, en mm
+uint16_t minimo = TOF_FRONT_NO_TARGET;
+uint32_t ultimo_frame_ms = 0;
 
-bool g_initialized = false;
-bool g_has_valid_frame = false;
-bool g_new_data = false;
-
-uint32_t g_frame_count = 0;
-uint32_t g_last_update_ms = 0;
-uint32_t g_last_frame_ms = 0;
-
-uint16_t g_zones_mm[kGridRows][kGridCols] = {};
-uint16_t g_min_mm = TOF_FRONT_NO_TARGET;
-
-uint16_t g_center_dist_mm = 1500;
-int16_t g_approach_step_mm = -45;  // Acercamiento progresivo hacia obstáculo frontal
-
-bool is_valid_distance_mm(uint16_t mm) { return mm >= kMinValidMm && mm <= kMaxValidMm; }
-
-void recompute_min_mm() {
-  uint16_t current_min = TOF_FRONT_NO_TARGET;
-  for (uint8_t r = 0; r < kGridRows; ++r) {
-    for (uint8_t c = 0; c < kGridCols; ++c) {
-      uint16_t val = g_zones_mm[r][c];
-      if (is_valid_distance_mm(val) && val < current_min) {
-        current_min = val;
-      }
-    }
-  }
-  g_min_mm = current_min;
+// Una zona es valida con target_status 5 o 9 y distancia en rango.
+uint16_t zona_mm(uint8_t i) {
+  const uint8_t st = medida.target_status[i];
+  const int16_t mm = medida.distance_mm[i];
+  if ((st != 5 && st != 9) || mm < MIN_MM || mm > MAX_MM) return TOF_FRONT_NO_TARGET;
+  return static_cast<uint16_t>(mm);
 }
-
-void generate_next_frame(uint32_t now_ms, uint32_t frame_num) {
-  int32_t next_center = static_cast<int32_t>(g_center_dist_mm) + g_approach_step_mm;
-  if (next_center <= 260) {
-    next_center = 260;
-    g_approach_step_mm = 60;  // Simula maniobra/evasión alejándose del obstáculo
-  } else if (next_center >= 1800) {
-    next_center = 1800;
-    g_approach_step_mm = -45;  // Vuelve a avanzar en espacio interior
-  }
-  g_center_dist_mm = static_cast<uint16_t>(next_center);
-
-  for (uint8_t r = 0; r < kGridRows; ++r) {
-    for (uint8_t c = 0; c < kGridCols; ++c) {
-      // Simula una esquina superior sin retorno válido en rango (ej. techo/reflejo)
-      if (r == 0 && c == 3 && (frame_num % kNoTargetEveryNFrames == 0)) {
-        g_zones_mm[r][c] = TOF_FRONT_NO_TARGET;
-        continue;
-      }
-
-      int32_t zone_mm = static_cast<int32_t>(g_center_dist_mm) + kInteriorOffsetsMm[r][c];
-      if (zone_mm < static_cast<int32_t>(kMinValidMm)) {
-        zone_mm = kMinValidMm;
-      } else if (zone_mm > static_cast<int32_t>(kMaxValidMm)) {
-        zone_mm = kMaxValidMm;
-      }
-      g_zones_mm[r][c] = static_cast<uint16_t>(zone_mm);
-    }
-  }
-
-  recompute_min_mm();
-  g_has_valid_frame = true;
-  g_new_data = true;
-  g_last_frame_ms = now_ms;
-}
-
 }  // namespace
 
 int tof_front_begin() {
-  uint32_t now_ms = millis();
-  g_initialized = true;
-  g_has_valid_frame = false;
-  g_new_data = false;
-  g_frame_count = 0;
-  g_last_update_ms = now_ms;
-  g_last_frame_ms = now_ms;
-  g_min_mm = TOF_FRONT_NO_TARGET;
-  g_center_dist_mm = 1500;
-  g_approach_step_mm = -45;
+  iniciado = false;
+  pinMode(PIN_LPN, OUTPUT);
+  digitalWrite(PIN_LPN, HIGH);
 
-  for (uint8_t r = 0; r < kGridRows; ++r) {
-    for (uint8_t c = 0; c < kGridCols; ++c) {
-      g_zones_mm[r][c] = TOF_FRONT_NO_TARGET;
-    }
-  }
+  if (mult_select(CANAL) != FW_ERR_OK) return FW_ERR_NOT_FOUND;  // sin multiplexor no hay sensor
+  sensor.setWireMaxPacketSize(WIRE_MAX);
+  if (!sensor.begin()) return FW_ERR_NOT_FOUND;  // comprueba el ID y carga su firmware (segundos)
+  if (!sensor.setResolution(ZONAS) || !sensor.setRangingFrequency(HZ)) return FW_ERR_BAD_DATA;
+  if (!sensor.startRanging()) return FW_ERR_TIMEOUT;
 
+  for (uint8_t i = 0; i < ZONAS; i++) zonas[i] = TOF_FRONT_NO_TARGET;
+  hay_frame = false;
+  iniciado = true;
   return FW_ERR_OK;
 }
 
 int tof_front_update() {
-  g_new_data = false;
-  if (!g_initialized) {
-    return FW_ERR_NOT_INIT;
+  nueva = false;
+  if (!iniciado) return FW_ERR_NOT_INIT;
+
+  const int err = mult_select(CANAL);  // antes de cada transferencia, aunque sea el mismo canal
+  if (err != FW_ERR_OK) return err;
+  if (!sensor.isDataReady()) return FW_ERR_OK;  // aun no hay frame nuevo
+  if (!sensor.getRangingData(&medida)) return FW_ERR_TIMEOUT;
+
+  uint16_t m = TOF_FRONT_NO_TARGET;
+  for (uint8_t i = 0; i < ZONAS; i++) {
+    zonas[i] = zona_mm(i);
+    if (zonas[i] < m) m = zonas[i];
   }
-
-  uint32_t now_ms = millis();
-  if ((now_ms - g_last_update_ms) >= kFrameIntervalMs || !g_has_valid_frame) {
-    g_last_update_ms = now_ms;
-    ++g_frame_count;
-
-    if (g_frame_count % kErrorEveryNFrames == 0) {
-      return FW_ERR_TIMEOUT;
-    }
-
-    generate_next_frame(now_ms, g_frame_count);
-  }
-
+  minimo = m;
+  ultimo_frame_ms = millis();
+  hay_frame = true;
+  nueva = true;
   return FW_ERR_OK;
 }
 
-bool tof_front_new_data() { return g_new_data; }
+bool tof_front_new_data() { return nueva; }
 
-uint16_t tof_front_get_min_mm() {
-  if (!g_initialized || !g_has_valid_frame) {
-    return TOF_FRONT_NO_TARGET;
-  }
-  return g_min_mm;
-}
+uint16_t tof_front_get_min_mm() { return minimo; }
 
-bool tof_front_obstacle(uint16_t threshold_mm) {
-  uint16_t min_mm = tof_front_get_min_mm();
-  if (min_mm == TOF_FRONT_NO_TARGET) {
-    return false;
-  }
-  return min_mm < threshold_mm;
-}
+bool tof_front_obstacle(uint16_t threshold_mm) { return minimo < threshold_mm; }
 
 uint16_t tof_front_get_zone_mm(uint8_t row, uint8_t col) {
-  if (!g_initialized || !g_has_valid_frame) {
-    return TOF_FRONT_NO_TARGET;
-  }
-  if (row >= kGridRows || col >= kGridCols) {
-    return TOF_FRONT_NO_TARGET;
-  }
-  return g_zones_mm[row][col];
+  if (row >= FILAS || col >= COLS) return TOF_FRONT_NO_TARGET;
+  return zonas[row * COLS + col];
 }
 
 uint32_t tof_front_get_age_ms() {
-  if (!g_initialized || !g_has_valid_frame) {
-    return UINT32_MAX;
-  }
-  return millis() - g_last_frame_ms;
+  return hay_frame ? millis() - ultimo_frame_ms : UINT32_MAX;  // sin frame: lo mas viejo posible
 }
