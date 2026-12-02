@@ -28,7 +28,7 @@ static void setup_i2c() {
 }
 static void setup_mult() {
   const int err = mult_begin();
-  if (err != FW_ERR_OK) Serial.printf("[mult] ERR code=%d\n", err);
+  if (err != FW_ERR_OK) Serial.printf("[mult] fallo=%d\n", err);
 }
 static void loop_mult() {}
 
@@ -143,7 +143,7 @@ static void loop_temp() {
   if (err != FW_ERR_OK) {
     Serial.printf("[temp] ERR code=%d\n", err);
   } else if (temp_new_data()) {
-    Serial.printf("[temp] c=%.1f\n", temp_get_c());
+    Serial.printf("[temp] celsius=%.1f\n", temp_get_c());
   }
 }
 
