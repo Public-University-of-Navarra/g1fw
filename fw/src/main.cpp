@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <fw_errors.h>
+#include <mult.h>
 #include <tof_front.h>
 #include <tof_inf.h>
 
@@ -23,7 +24,10 @@ static void setup_i2c() {
   Wire.begin(33, 32);
   Wire.setClock(I2C_HZ);
 }
-static void setup_mult() {}
+static void setup_mult() {
+  const int err = mult_begin();
+  if (err != FW_ERR_OK) Serial.printf("[mult] ERR code=%d\n", err);
+}
 static void loop_mult() {}
 
 static void setup_imu() {}
