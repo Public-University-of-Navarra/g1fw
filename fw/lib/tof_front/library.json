@@ -1,0 +1,7 @@
+{
+  "name": "tof_front",
+  "version": "1.0.0",
+  "dependencies": {
+    "sparkfun/SparkFun VL53L5CX Arduino Library": "^1.0.3"
+  }
+}
