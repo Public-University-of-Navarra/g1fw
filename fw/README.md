@@ -8,9 +8,20 @@ El microcontrolador seleccionado es el ESP32 DevKit M1. En `platformio.ini` se d
 platform = espressif32
 board = esp32dev
 framework = arduino
-lib_deps =
-    paulstoffregen/OneWire
-    milesburton/DallasTemperature
+monitor_speed = 115200
+```
+
+**Librerías externas:** cada componente declara las suyas en un `library.json` dentro de su carpeta, no en `platformio.ini`. PlatformIO las instala al compilar. Así cada pareja solo toca su carpeta. Ejemplo (`fw/lib/temp/library.json`):
+
+```json
+{
+  "name": "temp",
+  "version": "1.0.0",
+  "dependencies": {
+    "paulstoffregen/OneWire": "^2.3.8",
+    "milesburton/DallasTemperature": "^3.11.0"
+  }
+}
 ```
 
 ## Componentes
@@ -102,7 +113,7 @@ Errores:
 
 ### Sensor de temperatura (`temp`, DS18B20)
 
-Sonda DS18B20 (DFR0198) por 1-Wire, una sola en el bus. Librería en `fw/lib/temp/` Solo para ESP32. Se seleccionan las dependencias de Arduino `paulstoffregen/OneWire` y `milesburton/DallasTemperature` (nombres exactos en el registro de PlatformIO; véase `lib_deps` en el apartado Device). Configurar DallasTemperature con `setWaitForConversion(false)` para que la conversión sea no bloqueante.
+Sonda DS18B20 (DFR0198) por 1-Wire, una sola en el bus. Librería en `fw/lib/temp/` Solo para ESP32. Usa las librerías de Arduino `paulstoffregen/OneWire` y `milesburton/DallasTemperature`, declaradas en `fw/lib/temp/library.json` (véase el apartado Device). Configurar DallasTemperature con `setWaitForConversion(false)` para que la conversión sea no bloqueante.
 ``` cpp
 int   temp_begin();      // 0 = OK, si no, código de error. Una vez en setup()
 int   temp_update();     // en cada loop(); nunca espera. 0 también si aún no hay lectura nueva
