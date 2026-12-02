@@ -26,12 +26,10 @@ static void setup_i2c() {
   Wire.begin(33, 32);
   Wire.setClock(I2C_HZ);
 }
-
 static void setup_mult() {
   const int err = mult_begin();
   if (err != FW_ERR_OK) Serial.printf("[mult] ERR code=%d\n", err);
 }
-
 static void loop_mult() {}
 
 static void setup_imu() {}
@@ -65,7 +63,6 @@ static void setup_tof_inf() {
     Serial.printf("[tof_inf] ERR code=%d\n", err);
   }
 }
-
 static void loop_tof_inf() {
   static uint32_t last_print_ms = 0;
 
@@ -134,13 +131,11 @@ static void loop_bar() {
 }
 
 static bool temp_ok = false;
-
 static void setup_temp() {
   const int err = temp_begin();
   temp_ok = (err == FW_ERR_OK);
   if (!temp_ok) Serial.printf("[temp] ERR code=%d\n", err);
 }
-
 static void loop_temp() {
   if (!temp_ok) return;  // sin sonda, el error ya salio en setup; no se repite en cada loop
   // la sonda da como mucho una lectura por segundo, asi que no inunda el puerto serie
