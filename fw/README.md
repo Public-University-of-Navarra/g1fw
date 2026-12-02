@@ -48,12 +48,14 @@ int bar_begin();
 int bar_update();
 float bar_get_height_m();
 bool bar_is_calibrated();
+bool bar_new_data();
 ```
 
 - `bar_begin()`: inicializa el sensor, configura sus registros y comienza el proceso de calibración. Devuelve un código de estado.
 - `bar_update()`: gestiona la calibración inicial, obteniendo 30 muestras de presión separadas por intervalos de 100 ms sin utilizar esperas bloqueantes. Una vez completada la calibración, actualiza la presión y calcula la altura relativa respecto a la referencia inicial fija P0. Devuelve un código de estado.
 - `bar_get_height_m()`: devuelve la última altura relativa válida, expresada en metros, o `NAN` si todavía no se ha completado la calibración.
 - `bar_is_calibrated()`: devuelve `true` cuando se ha establecido la presión de referencia P0 y `false` mientras la calibración está pendiente.
+- `bar_new_data()`: devuelve `true` si la última llamada a `bar_update()` ha generado una nueva medida válida y `false` si todavía no corresponde actualizar o se ha producido un error.
 
 
 ### Colisión frontal VL53L5CX `tof_front`
