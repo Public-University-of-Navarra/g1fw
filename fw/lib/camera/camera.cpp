@@ -1,6 +1,7 @@
 #include "camera.h"
 
 #include <Arduino.h>
+#include <ctype.h>
 #include <esp_timer.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +29,8 @@ camera_result_t ultimo = {0, 0, CAMERA_QUIETO};
 // "[dsp] t=15320 cmd=izquierda" -> true y rellena r. Cualquier otra cosa -> false.
 bool interpretar(const char* s, camera_result_t* r) {
   if (strncmp(s, "[dsp] t=", 8) != 0) return false;
+  if (!isdigit(static_cast<unsigned char>(s[8])))
+    return false;  // strtoul admitiria espacios y signo
   char* fin = NULL;
   const unsigned long t = strtoul(s + 8, &fin, 10);
   if (fin == s + 8 || strncmp(fin, " cmd=", 5) != 0) return false;
@@ -81,6 +84,8 @@ int camera_update() {
     largo = 0;
     desbordada = false;
   }
+  // si en la misma llamada llega una linea mala y otra buena, se devuelve FW_ERR_BAD_DATA y
+  // camera_new_data() es true a proposito: quien lo integre imprime el error y la orden
   return err;
 }
 
