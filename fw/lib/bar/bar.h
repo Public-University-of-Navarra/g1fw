@@ -1,4 +1,3 @@
-
 #pragma once
 
 #include <fw_errors.h>

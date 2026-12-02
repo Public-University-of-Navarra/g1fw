@@ -69,8 +69,7 @@ int bar_update() {
     last_sample_ms = now;
 
     // Presion ficticia alrededor de 1013.25 hPa
-    float pressure =
-        1013.25f + ((sample_count % 3) - 1) * 0.002f;
+    float pressure = 1013.25f + ((sample_count % 3) - 1) * 0.002f;
 
     pressure_sum += pressure;
     sample_count++;
@@ -103,18 +102,13 @@ int bar_update() {
   }
 
   // Simular pequenas variaciones de altura
-  float simulated_height =
-      ((reading_count % 5) - 2) * 0.01f;
+  float simulated_height = ((reading_count % 5) - 2) * 0.01f;
 
-  // Simular una presion coherente con la altura
-  pressure_hpa =
-      P0 * powf(1.0f - simulated_height / 44330.0f,
-                1.0f / 0.1903f);
+  // Simular presion coherente con la altura
+  pressure_hpa = P0 * powf(1.0f - simulated_height / 44330.0f, 1.0f / 0.1903f);
 
   // Calcular altura respecto a P0
-  height_m =
-      44330.0f *
-      (1.0f - powf(pressure_hpa / P0, 0.1903f));
+  height_m = 44330.0f * (1.0f - powf(pressure_hpa / P0, 0.1903f));
 
   new_data = true;
 
