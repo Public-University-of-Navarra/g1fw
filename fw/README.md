@@ -193,7 +193,7 @@ El resto de datos iria como se muestra en el siguiente ejemplo:
   -  `[imu] ax_g=0.5 ay_g=0.1 az_g=0.8 gx_deg_s=20 gy_deg_s=20 gz_deg_s=20`
   -  `[tof_inf] min_mm=850`
   -  `[bar] altura_m=1.5 pressure_hpa=1012.8`
-  -  `[temp] temperatura_C=25`
+  -  `[temp] c=21.0`
   -  `[camera] frame=1 w=320 h=240 bytes=76800` (ejemplo ilustrativo de un frame completo; dimensiones y tamaño reales según el formato recibido).
 - En error: `[<name>] ERR code=2`
 
