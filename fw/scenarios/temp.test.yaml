@@ -1,0 +1,7 @@
+name: Temp line
+version: 1
+author: Grupo 1
+
+steps:
+  - wait-serial: 'FPF-LAB READY'
+  - wait-serial: '[temp] c='

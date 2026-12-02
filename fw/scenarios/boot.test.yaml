@@ -1,0 +1,6 @@
+name: Boot
+version: 1
+author: Grupo 1
+
+steps:
+  - wait-serial: 'FPF-LAB READY'

@@ -1,0 +1,7 @@
+name: Error path (no multiplexer in Wokwi)
+version: 1
+author: Grupo 1
+
+steps:
+  - wait-serial: '[mult] ERR code=1'
+  - wait-serial: 'FPF-LAB READY'
