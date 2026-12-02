@@ -223,7 +223,7 @@ Placa: ESP32 DevKit M1. Los pines de I2C serán los mismos para los sensores que
 
 ## Serial format
 
-- Banner, una vez al final de `setup()`: `FPF-LAB READY`. Lo imprime `main.cpp`, no las librerías.
+- Banner, una vez en `setup()`: `FPF-LAB READY`. Es la última línea de `setup()` antes de crear las tareas, así que ningún sensor imprime antes que él. Lo imprime `main.cpp`, no las librerías.
 - Una línea por actualización: `[<name>] key=value key=value`
 - Errores: `[<name>] ERR code=<n>`
 - 115200 baudios.
@@ -255,6 +255,8 @@ Reglas que salen de este reparto:
 - **Cada componente se llama solo desde su tarea.** Sus `begin()` van en `setup()`, antes de crear las tareas; después, `update()` y los getters solo desde su tarea.
 - **`update()` sigue sin esperar.** Cada librería decide con `millis()` si le toca medir y, si no, vuelve. Así un sensor lento no retrasa a los ToF. No se usa `delay()` ni `vTaskDelay()` dentro de `fw/lib`.
 - **I2C a 400 kHz** (`Wire.setClock(400000)`, el máximo del TCA9548A).
+- **Una línea serie, un `Serial.printf()`.** Hay tareas en los dos núcleos que imprimen, así que cada línea se manda entera con una sola llamada (nunca `print` + `print` + `println`), para que no se mezclen.
+- **Datos entre tareas.** Los getters de un componente solo se llaman desde su tarea. Cuando la lógica de control necesite juntar datos de varias tareas (`tof_front`, `camera`, `imu`...), cada tarea publicará su último dato en una cola de FreeRTOS de un elemento (`xQueueOverwrite()` / `xQueuePeek()`), nunca llamando a getters desde otra tarea.
 
 ### Frecuencia de cada sensor
 
@@ -272,7 +274,7 @@ La salida serie de cada componente se limita a una línea cada 100 ms como mucho
 
 ## Reglas
 
-- **No bloqueante:** sin `delay()` ni `vTaskDelay()` en `fw/lib`. Las esperas usan `millis()` y retornan. Solo se permiten esperas necesarias dentro de las funciones `*_begin()`, llamadas desde `setup()`. Cada `delay()` permitido debe llevar el comentario `// setup-only` en la misma línea, por ejemplo: `delay(10);  // setup-only`. El job `lint` de CI rechaza cualquier `delay(` en `fw/lib/` que no tenga esa marca.
+- **No bloqueante:** sin `delay()` ni `vTaskDelay()` en `fw/lib`. El job `lint` de CI rechaza los dos. Las esperas usan `millis()` y retornan. Solo se permiten esperas necesarias dentro de las funciones `*_begin()`, llamadas desde `setup()`. Cada `delay()` permitido debe llevar el comentario `// setup-only` en la misma línea, por ejemplo: `delay(10);  // setup-only`. El job `lint` de CI rechaza cualquier `delay(` en `fw/lib/` que no tenga esa marca.
 - **Búferes acotados:** arrays de tamaño fijo; nunca se escribe más allá del final.
 - **Validar la entrada:** comprobar longitudes y valores antes de usar datos de un sensor.
 - **Solo tu carpeta:** cada pareja solo cambia `fw/lib/<name>/` y su hueco en `main.cpp`.

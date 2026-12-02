@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <fw_errors.h>
+#include <tof_front.h>
+#include <tof_inf.h>
 
 // Tareas de FreeRTOS (ver "Ejecucion con FreeRTOS" en fw/README.md):
 // - tarea_i2c: la unica que usa Wire y el multiplexor. Llama a los loop_X() de los sensores I2C
@@ -27,11 +29,48 @@ static void loop_mult() {}
 static void setup_imu() {}
 static void loop_imu() {}
 
-static void setup_tof_front() {}
-static void loop_tof_front() {}
+static void setup_tof_front() {
+  int rc = tof_front_begin();
+  if (rc != FW_ERR_OK) Serial.printf("[tof_front] ERR code=%d\n", rc);
+}
 
-static void setup_tof_inf() {}
-static void loop_tof_inf() {}
+static void loop_tof_front() {
+  int rc = tof_front_update();
+  if (rc != FW_ERR_OK && rc != FW_ERR_NOT_INIT) Serial.printf("[tof_front] ERR code=%d\n", rc);
+
+  static uint32_t last = 0;
+  if (!tof_front_new_data() || millis() - last < 100) return;
+  last = millis();
+
+  int valid = 0;
+  for (uint8_t r = 0; r < 4; r++)
+    for (uint8_t c = 0; c < 4; c++)
+      if (tof_front_get_zone_mm(r, c) != TOF_FRONT_NO_TARGET) valid++;
+
+  uint16_t m = tof_front_get_min_mm();
+  Serial.printf("[tof_front] min_mm=%d valid=%d\n", m == TOF_FRONT_NO_TARGET ? -1 : m, valid);
+}
+
+static void setup_tof_inf() {
+  int err = tof_inf_begin();
+  if (err != FW_ERR_OK) {
+    Serial.printf("[tof_inf] ERR code=%d\n", err);
+  }
+}
+static void loop_tof_inf() {
+  static uint32_t last_print_ms = 0;
+
+  int err = tof_inf_update();
+  if (err != FW_ERR_OK) {
+    Serial.printf("[tof_inf] ERR code=%d\n", err);
+    return;
+  }
+
+  if (millis() - last_print_ms >= 1000) {
+    last_print_ms = millis();
+    Serial.printf("[tof_inf] min_mm=%u\n", tof_inf_get_mm());
+  }
+}
 
 static void setup_bar() {}
 static void loop_bar() {}
@@ -74,12 +113,13 @@ void setup() {
   setup_temp();
   setup_camera();
   // ...
+  // el banner sale antes de crear las tareas, para que ningun sensor imprima antes que el
+  Serial.println("FPF-LAB READY");
   xTaskCreatePinnedToCore(tarea_i2c, "i2c", PILA, NULL, PRIO_I2C, NULL, NUCLEO_I2C);
   xTaskCreatePinnedToCore(tarea_temp, "temp", PILA, NULL, PRIO_TEMP, NULL, NUCLEO_TEMP);
-  Serial.println("FPF-LAB READY");  // must be the LAST line of setup()
 }
 
 void loop() {
-  loop_camera();  // la camara sigue en loop() hasta que se cierre su interfaz con el DSP
+  loop_camera();  // lee la UART de la DSP
   // ...
 }

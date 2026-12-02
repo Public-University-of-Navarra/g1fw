@@ -38,8 +38,8 @@ jobs:
       # Comprobar que no se utiliza delay()
       - name: Check forbidden delays
         run: |
-          if grep -rn 'delay(' fw/lib | grep -v 'setup-only'; then
-            echo "ERROR: delay() no permitido"
+          if grep -rnE 'delay\(|vTaskDelay\(' fw/lib | grep -v 'setup-only'; then
+            echo "ERROR: delay() o vTaskDelay() no permitido"
             exit 1
           fi
 
