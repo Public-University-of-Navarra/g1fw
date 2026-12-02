@@ -14,8 +14,27 @@ static void loop_mult() {}
 static void setup_imu() {}
 static void loop_imu() {}
 
-static void setup_tof_front() { tof_front_begin(); }
-static void loop_tof_front() { tof_front_update(); }
+static void setup_tof_front() {
+  int rc = tof_front_begin();
+  if (rc != FW_ERR_OK) Serial.printf("[tof_front] ERR code=%d\n", rc);
+}
+
+static void loop_tof_front() {
+  int rc = tof_front_update();
+  if (rc != FW_ERR_OK && rc != FW_ERR_NOT_INIT) Serial.printf("[tof_front] ERR code=%d\n", rc);
+
+  static uint32_t last = 0;
+  if (!tof_front_new_data() || millis() - last < 100) return;
+  last = millis();
+
+  int valid = 0;
+  for (uint8_t r = 0; r < 4; r++)
+    for (uint8_t c = 0; c < 4; c++)
+      if (tof_front_get_zone_mm(r, c) != TOF_FRONT_NO_TARGET) valid++;
+
+  uint16_t m = tof_front_get_min_mm();
+  Serial.printf("[tof_front] min_mm=%d valid=%d\n", m == TOF_FRONT_NO_TARGET ? -1 : m, valid);
+}
 
 static void setup_tof_inf() {}
 static void loop_tof_inf() {}
