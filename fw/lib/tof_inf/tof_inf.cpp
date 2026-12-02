@@ -7,14 +7,15 @@
 #include <mult.h>
 
 // Driver real del VL53L1X (colision inferior): canal 6 del multiplexor, 0x29, XSHUT en GPIO25.
-// Modo corto (hasta 1,3 m, el que mejor aguanta la luz ambiente) con una medida cada 20 ms.
+// Modo corto (hasta 1,3 m, el que mejor aguanta la luz ambiente) con una medida cada 24 ms.
 // El sensor mide solo; update() solo pregunta si hay dato y, si no, vuelve.
 
 namespace {
 const int CANAL = 6;
 const uint8_t PIN_XSHUT = 25;  // alto = encendido
 const uint16_t PRESUPUESTO_MS = 20;
-const uint16_t MIN_MM = 40;  // rango valido del modo corto
+const uint16_t PERIODO_MS = 24;  // ST recomienda unos ms mas que el presupuesto (~42 Hz)
+const uint16_t MIN_MM = 40;      // rango valido del modo corto
 const uint16_t MAX_MM = 1300;
 
 SFEVL53L1X sensor(Wire);
@@ -33,7 +34,7 @@ int tof_inf_begin() {
   if (sensor.begin() != 0) return FW_ERR_NOT_FOUND;              // no responde o el ID no es 0xEACC
   sensor.setDistanceModeShort();
   sensor.setTimingBudgetInMs(PRESUPUESTO_MS);
-  sensor.setIntermeasurementPeriod(PRESUPUESTO_MS);
+  sensor.setIntermeasurementPeriod(PERIODO_MS);
   sensor.startRanging();
   iniciado = true;
   return FW_ERR_OK;
