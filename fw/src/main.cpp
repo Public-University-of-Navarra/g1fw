@@ -80,15 +80,23 @@ static void loop_tof_inf() {
   }
 }
 
+static bool bar_ok = false;
+
 static void setup_bar() {
   int error = bar_begin();
+  bar_ok = (error == FW_ERR_OK);
 
-  if (error != FW_ERR_OK) {
+  if (!bar_ok) {
     Serial.printf("[bar] ERR code=%d\n", error);
   }
 }
 
 static void loop_bar() {
+  // No actualizar si fallo la inicializacion
+  if (!bar_ok) {
+    return;
+  }
+
   static uint32_t last_print_ms = 0;
 
   // Actualizar el altimetro
@@ -123,7 +131,6 @@ static void loop_bar() {
 
   Serial.printf("[bar] altura_m=%.3f\n", altura);
 }
-
 static void setup_temp() {}
 static void loop_temp() {}
 
