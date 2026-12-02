@@ -93,6 +93,11 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
 
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [boot, temp, mult_error]
+
     env:
       WOKWI_TOKEN: ${{ secrets.WOKWI_CLI_TOKEN }}
 
@@ -127,7 +132,9 @@ jobs:
         with:
           token: ${{ secrets.WOKWI_CLI_TOKEN }}
           path: fw
-          expect_text: "FPF-LAB READY"
+          scenario: scenarios/${{ matrix.scenario }}.test.yaml
+          # el plan gratuito da 50 min de simulacion al mes para todo el repo
+          timeout: 15000
 
 
 
