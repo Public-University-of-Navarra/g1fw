@@ -4,6 +4,7 @@
 #include <mult.h>
 #include <tof_front.h>
 #include <tof_inf.h>
+#include <bar.h>
 
 // Tareas de FreeRTOS (ver "Ejecucion con FreeRTOS" en fw/README.md):
 // - tarea_i2c: la unica que usa Wire y el multiplexor. Llama a los loop_X() de los sensores I2C
@@ -76,8 +77,50 @@ static void loop_tof_inf() {
   }
 }
 
-static void setup_bar() {}
-static void loop_bar() {}
+static void setup_bar() {
+  int error = bar_begin();
+
+  if (error != FW_ERR_OK) {
+    Serial.printf("[bar] ERR code=%d\n", error);
+  }
+}
+
+static void loop_bar() {
+  static uint32_t last_print_ms = 0;
+
+  // Actualizar el altimetro
+  int error = bar_update();
+
+  if (error != FW_ERR_OK) {
+    Serial.printf("[bar] ERR code=%d\n", error);
+    return;
+  }
+
+  // Esperar a que termine la calibracion
+  if (!bar_is_calibrated()) {
+    return;
+  }
+
+  // Comprobar si existe una nueva medida
+  if (!bar_new_data()) {
+    return;
+  }
+
+  // Limitar la salida serie a una vez por segundo
+  uint32_t now = millis();
+
+  if (now - last_print_ms < 1000) {
+    return;
+  }
+
+  last_print_ms = now;
+
+  // Mostrar altura relativa
+  float altura = bar_get_height_m();
+
+  Serial.printf("[bar] altura_m=%.3f\n", altura);
+}
+
 
 static void setup_temp() {}
 static void loop_temp() {}
