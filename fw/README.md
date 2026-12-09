@@ -147,13 +147,13 @@ Protocolo DSP → ESP32: el dron tiene que atravesar puertas marcadas con LEDs r
 
 | `cmd` | Código | Significado |
 |---|---|---|
-| `quieto` | 0 | Centrado, o no se ve la puerta |
+| `quieto` | 0 | No se ve la puerta (si se pierde un momento, la DSP mantiene la orden anterior unas imágenes) |
 | `arriba` | 1 | La puerta está por encima |
 | `abajo` | 2 | La puerta está por debajo |
 | `izquierda` | 3 | La puerta está a la izquierda |
 | `derecha` | 4 | La puerta está a la derecha |
-| `adelante` | 5 | Centrado y lejos: avanzar |
-| `atras` | 6 | Demasiado cerca: retroceder |
+| `adelante` | 5 | Centrada: avanzar |
+| `atras` | 6 | Demasiado cerca (la puerta ocupa casi todo el ancho): retroceder |
 
 Ejemplo: `[dsp] t=15320 cmd=izquierda`.
 
