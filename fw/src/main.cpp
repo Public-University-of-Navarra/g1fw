@@ -132,8 +132,20 @@ static void loop_bar() {
   // Actualizar el altimetro
   int error = bar_update();
 
+  // Errores: como mucho una linea cada 100 ms, con cuantos ha habido
+  static uint32_t last_err_ms = 0;
+  static uint32_t errores = 0;
+  static int ultimo_err = FW_ERR_OK;
   if (error != FW_ERR_OK) {
-    Serial.printf("[bar] ERR code=%d\n", error);
+    errores++;
+    ultimo_err = error;
+  }
+  if (errores > 0 && millis() - last_err_ms >= 100) {
+    last_err_ms = millis();
+    Serial.printf("[bar] ERR code=%d n=%lu\n", ultimo_err, static_cast<unsigned long>(errores));
+    errores = 0;
+  }
+  if (error != FW_ERR_OK) {
     return;
   }
 

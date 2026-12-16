@@ -72,11 +72,11 @@ int leer(uint8_t reg, uint8_t* buf, uint8_t n) {
 }
 
 int disparar() {
+  // El periodo cuenta desde aqui aunque falle: si el sensor no responde se reintenta en el
+  // siguiente periodo, no en cada vuelta
+  disparo_ms = millis();
   const int err = escribir(REG_ODR_CONFIG, ODR_FORZADO);
-  if (err == FW_ERR_OK) {
-    midiendo = true;
-    disparo_ms = millis();
-  }
+  midiendo = (err == FW_ERR_OK);
   return err;
 }
 }  // namespace
@@ -130,7 +130,10 @@ int bar_update() {
 
   uint8_t estado = 0;
   int err = leer(REG_INT_STATUS, &estado, 1);  // leerlo borra el aviso
-  if (err != FW_ERR_OK) return err;
+  if (err != FW_ERR_OK) {
+    midiendo = false;  // se abandona esta medida; la siguiente, en el siguiente periodo
+    return err;
+  }
   if (!(estado & DRDY)) {
     if (ahora - disparo_ms < MAX_CONV_MS) return FW_ERR_OK;  // aun midiendo
     midiendo = false;  // se pierde esta medida; el siguiente periodo dispara otra
