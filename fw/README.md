@@ -26,13 +26,11 @@ monitor_speed = 115200
 
 ## Componentes
 
-### IMU (imu, ICM-40609-D)
+### IMU (imu, MPU-6050)
 
-Se intenta montar el chip en la placa (U502); si no se puede, se usa la placa de desarrollo en J501. Los dos van al mismo canal y dirección, así que el código es el mismo.
+MPU-6050 de InvenSense en la placa GY-521, pinchada en J501: acelerómetro y giróscopo de 3 ejes. El chip U502 (ICM-40609-D) no se monta. Carpeta: `fw/lib/imu/`. I2C por el canal 5 del multiplexor, dirección 0x68 (AD0 en el GPIO26, que imu_begin() pone a 0).
 
-ICM-40609-D de TDK InvenSense: acelerómetro y giróscopo de 3 ejes. Carpeta: `fw/lib/imu/`. I2C por el canal 5 del multiplexor, dirección 0x68 (AD0 en el GPIO26, que imu_begin() pone a 0).
-
-Configuración fija, con constantes al inicio de imu.cpp: acelerómetro ±8 g, giróscopo ±2000 °/s.
+Configuración fija, con constantes al inicio de imu.cpp: acelerómetro ±8 g, giróscopo ±2000 °/s, filtro paso bajo de ~44 Hz y una muestra cada 10 ms. imu_begin() acepta en WHO_AM_I tanto la MPU-6050 original (0x68) como los chips compatibles que llevan muchas GY-521 (0x70, 0x71, 0x72, 0x73, 0x98).
 
 ```cpp
 typedef struct {

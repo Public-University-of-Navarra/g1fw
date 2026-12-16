@@ -2,7 +2,7 @@
 
 #include <fw_errors.h>
 
-// IMU (imu, ICM-40609-D). Devuelven los codigos de fw_errors.h.
+// IMU (imu, MPU-6050 en la placa GY-521). Devuelven los codigos de fw_errors.h.
 
 typedef struct {
   float ax, ay, az;  // aceleracion en g
