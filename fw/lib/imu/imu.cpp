@@ -30,7 +30,7 @@ const uint8_t DATA_RDY = 0x08;
 const float LSB_POR_G = 4096.0f;  // a +-8 g
 const float LSB_POR_DPS = 16.4f;  // a +-2000 grados/s
 const int16_t SIN_DATO = -32768;  // el sensor lo da cuando aun no hay muestra
-const uint32_t PERIODO_MS = 10;   // 100 Hz
+const uint32_t PERIODO_MS = 2;    // se mira DATA_RDY cada 2 ms: el ODR (100 Hz) va con otro reloj
 
 bool iniciado = false;
 bool nueva = false;

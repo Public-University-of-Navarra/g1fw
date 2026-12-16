@@ -43,7 +43,18 @@ static void setup_imu() {
 static void loop_imu() {
   if (!imu_ok) return;  // sin IMU, el error ya salio en setup; no se repite en cada vuelta
   const int err = imu_update();
-  if (err != FW_ERR_OK) Serial.printf("[imu] ERR code=%d\n", err);
+  static uint32_t last_err = 0;  // los errores tambien, como mucho uno cada 100 ms
+  static uint32_t errores = 0;
+  static int ultimo_err = FW_ERR_OK;
+  if (err != FW_ERR_OK) {
+    errores++;
+    ultimo_err = err;
+  }
+  if (errores > 0 && millis() - last_err >= 100) {
+    last_err = millis();
+    Serial.printf("[imu] ERR code=%d n=%lu\n", ultimo_err, static_cast<unsigned long>(errores));
+    errores = 0;
+  }
 
   static uint32_t last = 0;  // como mucho una linea cada 100 ms
   imu_data_t d;
