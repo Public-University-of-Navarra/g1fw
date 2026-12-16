@@ -48,7 +48,9 @@ int  imu_get_state(imu_data_t *out);  // copia en *out el último dato válido. 
 
 ### Altímetro (`bar`, BMP581)
 
-Librería ubicada en `fw/lib/bar/`. El sensor seleccionado es el SEN0667 (BMP581), conectado por I2C al canal 3 del multiplexor.
+Librería ubicada en `fw/lib/bar/`. El sensor seleccionado es el SEN0667 (BMP581), conectado por I2C al canal 3 del multiplexor, dirección 0x47.
+
+Configuración, con constantes al inicio de bar.cpp: modo forzado (se dispara cada medida y se recoge cuando está lista, sin esperar), sobremuestreo x8 en presión y x1 en temperatura, y sin filtro IIR, que retrasaría la medida. Una medida cada 100 ms durante la calibración y cada 40 ms (25 Hz) después. bar_begin() acepta el BMP581 (CHIP_ID 0x50) y el BMP585 (0x51).
 
 El altímetro determinará la altura relativa respecto a una presión de referencia inicial fija, obtenida mediante la media de 30 mediciones.
 
